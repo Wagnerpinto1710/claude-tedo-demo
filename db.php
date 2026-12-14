@@ -120,6 +120,49 @@ function ak_db(): PDO
         ip_hash TEXT,
         created_at TEXT NOT NULL
     )');
+    // Order tracking (admin.php → Tracking, track.php for customers)
+    $pdo->exec('CREATE TABLE IF NOT EXISTS shipments (
+        ref TEXT PRIMARY KEY,
+        company TEXT,
+        name TEXT,
+        email TEXT NOT NULL,
+        phone TEXT,
+        client_ref TEXT,
+        rfq_ref TEXT,
+        lang TEXT NOT NULL DEFAULT \'pt\',
+        incoterm TEXT,
+        transport TEXT,
+        origin TEXT,
+        destination TEXT,
+        vessel TEXT,
+        container TEXT,
+        bl TEXT,
+        carrier_url TEXT,
+        eta TEXT,
+        stage INTEGER NOT NULL DEFAULT 1,
+        stage_dates TEXT NOT NULL DEFAULT \'{}\',
+        items TEXT NOT NULL DEFAULT \'[]\',
+        status_note TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS shipment_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ref TEXT NOT NULL,
+        stage INTEGER,
+        message TEXT NOT NULL,
+        notified INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+    )');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS shipment_docs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ref TEXT NOT NULL,
+        name TEXT NOT NULL,
+        stored TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+    )');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS track_attempts (ip_hash TEXT NOT NULL, at TEXT NOT NULL)');
     // Portuguese fields (added later – safe to run on existing databases)
     $added = ak_add_columns($pdo, 'categories', ['name_pt' => 'TEXT', 'blurb_pt' => 'TEXT'])
            + ak_add_columns($pdo, 'products', ['name_pt' => 'TEXT', 'description_pt' => 'TEXT']);
@@ -232,4 +275,18 @@ function ak_private_dir(string $sub): string
     $dir = $base . '/' . trim($sub, '/');
     if (!is_dir($dir)) mkdir($dir, 0750, true);
     return $dir;
+}
+
+/** A secret kept next to the database, used to sign tracking links (created on first use). */
+function ak_secret(): string
+{
+    $env = ak_env('APP_SECRET');
+    if ($env) return $env;
+    $file = dirname(ak_env('DB_PATH', __DIR__ . '/data/africakaiser.sqlite')) . '/secret.key';
+    if (!is_file($file)) {
+        if (!is_dir(dirname($file))) mkdir(dirname($file), 0750, true);
+        file_put_contents($file, bin2hex(random_bytes(32)));
+        @chmod($file, 0640);
+    }
+    return trim((string) file_get_contents($file));
 }

@@ -10,6 +10,7 @@
 
 declare(strict_types=1);
 require __DIR__ . '/db.php';
+require __DIR__ . '/shipments.php';
 
 const UPLOAD_DIR = __DIR__ . '/uploads/products';
 const UPLOAD_URL = '/uploads/products/';
@@ -317,6 +318,116 @@ if ($loggedIn && $_SERVER['REQUEST_METHOD'] === 'POST') {
         go('tab=categories');
     }
 
+    if ($action === 'save_shipment') {
+        $ref = post('ref', 40);
+        $existing = null;
+        if ($ref !== '') {
+            $st = $db->prepare('SELECT * FROM shipments WHERE ref = ?');
+            $st->execute([$ref]);
+            $existing = $st->fetch() ?: null;
+        }
+        $email = mb_strtolower(post('email', 200));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            flash('Please enter the customer\'s email: they need it to open the tracker.', 'err');
+            go($existing ? 'tab=tracker&ref=' . urlencode($ref) : 'tab=tracker');
+        }
+        $stage = max(1, min(7, (int) post('stage', 1)));
+        $lang = post('lang', 2) === 'en' ? 'en' : 'pt';
+        $dates = [];
+        foreach (range(1, 7) as $n) {
+            $d = (string) ($_POST['stage_date'][$n] ?? '');
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) $dates[(string) $n] = $d;
+        }
+        if (!isset($dates[(string) $stage])) $dates[(string) $stage] = date('Y-m-d');
+        $items = [];
+        foreach ((array) ($_POST['item_name'] ?? []) as $i => $name) {
+            $name = trim(mb_substr((string) $name, 0, 200));
+            if ($name === '') continue;
+            $items[] = ['name' => $name, 'qty' => trim(mb_substr((string) ($_POST['item_qty'][$i] ?? ''), 0, 40)), 'status' => trim(mb_substr((string) ($_POST['item_status'][$i] ?? ''), 0, 120))];
+        }
+        $eta = preg_match('/^\d{4}-\d{2}-\d{2}$/', post('eta', 10)) ? post('eta', 10) : null;
+        $fields = [
+            'company' => post('company', 160), 'name' => post('name', 120), 'email' => $email, 'phone' => post('phone', 60),
+            'client_ref' => post('client_ref', 80), 'rfq_ref' => post('rfq_ref', 40), 'lang' => $lang,
+            'incoterm' => post('incoterm', 40), 'transport' => post('transport', 40), 'origin' => post('origin', 120),
+            'destination' => post('destination', 120), 'vessel' => post('vessel', 120), 'container' => post('container', 80),
+            'bl' => post('bl', 80), 'carrier_url' => filter_var(post('carrier_url', 500), FILTER_VALIDATE_URL) ? post('carrier_url', 500) : '',
+            'eta' => $eta, 'stage' => $stage, 'stage_dates' => json_encode($dates), 'items' => json_encode($items, JSON_UNESCAPED_UNICODE),
+        ];
+        if ($existing) {
+            $sets = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($fields)));
+            $db->prepare("UPDATE shipments SET $sets, updated_at = datetime('now') WHERE ref = ?")->execute([...array_values($fields), $ref]);
+        } else {
+            $ref = ak_new_shipment_ref($db);
+            $cols = implode(', ', array_keys($fields));
+            $qs = implode(', ', array_fill(0, count($fields), '?'));
+            $db->prepare("INSERT INTO shipments (ref, $cols, created_at, updated_at) VALUES (?, $qs, datetime('now'), datetime('now'))")->execute([$ref, ...array_values($fields)]);
+        }
+
+        // The update the customer sees: your own words, or the standard text for a new stage.
+        $message = post('update_message', 1000);
+        $stageChanged = !$existing || (int) $existing['stage'] !== $stage;
+        if ($message === '' && $stageChanged) $message = AK_STAGE_MESSAGES[$stage][$lang];
+        $notified = false;
+        if ($message !== '') {
+            $db->prepare("INSERT INTO shipment_events (ref, stage, message, created_at) VALUES (?, ?, ?, datetime('now'))")->execute([$ref, $stage, $message]);
+            $eventId = (int) $db->lastInsertId();
+            $db->prepare('UPDATE shipments SET status_note = ? WHERE ref = ?')->execute([$message, $ref]);
+            if (isset($_POST['notify'])) {
+                $st = $db->prepare('SELECT * FROM shipments WHERE ref = ?');
+                $st->execute([$ref]);
+                $notified = ak_notify_shipment($db, $st->fetch(), $message);
+                if ($notified) $db->prepare('UPDATE shipment_events SET notified = 1 WHERE id = ?')->execute([$eventId]);
+            }
+        }
+
+        // Documents for the customer
+        $errors = [];
+        if (!empty($_FILES['docs']) && is_array($_FILES['docs']['name'])) {
+            $okExt = ['pdf', 'xlsx', 'xls', 'csv', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp'];
+            $dir = ak_shipment_dir($ref);
+            foreach ($_FILES['docs']['name'] as $i => $orig) {
+                if ($_FILES['docs']['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
+                if ($_FILES['docs']['error'][$i] !== UPLOAD_ERR_OK) { $errors[] = "$orig: upload failed (too large?)."; continue; }
+                $ext = strtolower(pathinfo((string) $orig, PATHINFO_EXTENSION));
+                if (!in_array($ext, $okExt, true)) { $errors[] = "$orig: only PDF, Excel, Word or image files."; continue; }
+                if ($_FILES['docs']['size'][$i] > 20 * 1048576) { $errors[] = "$orig is over 20 MB."; continue; }
+                $safe = trim(preg_replace('/[^A-Za-z0-9._ -]+/', '_', pathinfo((string) $orig, PATHINFO_FILENAME)), ' ._') ?: 'document';
+                $name = mb_substr($safe, 0, 80) . '.' . $ext;
+                $stored = bin2hex(random_bytes(4)) . '-' . $name;
+                if (!move_uploaded_file($_FILES['docs']['tmp_name'][$i], $dir . '/' . $stored)) { $errors[] = "$orig could not be saved."; continue; }
+                $db->prepare("INSERT INTO shipment_docs (ref, name, stored, size, created_at) VALUES (?, ?, ?, ?, datetime('now'))")->execute([$ref, $name, $stored, (int) $_FILES['docs']['size'][$i]]);
+            }
+        }
+
+        $msg = ($existing ? 'Tracker saved.' : "Tracker $ref created.");
+        if ($message !== '' && isset($_POST['notify'])) $msg .= $notified ? ' The customer was emailed.' : ' The email could not be sent (check the email settings in .env).';
+        flash($msg . ($errors ? ' ' . implode(' ', $errors) : ''), $errors || ($message !== '' && isset($_POST['notify']) && !$notified) ? 'warn' : 'ok');
+        go('tab=tracker&ref=' . urlencode($ref));
+    }
+
+    if ($action === 'delete_doc') {
+        $st = $db->prepare('SELECT * FROM shipment_docs WHERE id = ?');
+        $st->execute([(int) ($_POST['id'] ?? 0)]);
+        if ($d = $st->fetch()) {
+            @unlink(ak_shipment_dir($d['ref']) . '/' . basename($d['stored']));
+            $db->prepare('DELETE FROM shipment_docs WHERE id = ?')->execute([$d['id']]);
+            flash('Document removed.');
+            go('tab=tracker&ref=' . urlencode($d['ref']));
+        }
+        go('tab=tracking');
+    }
+
+    if ($action === 'delete_shipment') {
+        $ref = post('ref', 40);
+        $st = $db->prepare('SELECT stored FROM shipment_docs WHERE ref = ?');
+        $st->execute([$ref]);
+        foreach ($st->fetchAll() as $d) @unlink(ak_shipment_dir($ref) . '/' . basename($d['stored']));
+        foreach (['shipment_docs', 'shipment_events', 'shipments'] as $t) $db->prepare("DELETE FROM $t WHERE ref = ?")->execute([$ref]);
+        flash("Tracker $ref deleted.");
+        go('tab=tracking');
+    }
+
     if ($action === 'rfq_status') {
         $statuses = ['new', 'quoting', 'quoted', 'won', 'lost'];
         $status = in_array($_POST['status'] ?? '', $statuses, true) ? $_POST['status'] : 'new';
@@ -398,7 +509,7 @@ $price = static function (array $p): string {
   .flash { padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-weight: 500; }
   .flash.ok { background: #e6f4ec; color: var(--ok); } .flash.err { background: #fdecea; color: var(--err); } .flash.warn { background: #fff4e0; color: #8a5a00; }
   .filters { display: flex; gap: 8px; flex-wrap: wrap; }
-  input[type=text], input[type=number], input[type=password], input[type=search], select, textarea {
+  input[type=text], input[type=number], input[type=password], input[type=search], input[type=email], input[type=url], input[type=date], select, textarea {
     border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 11px; font: inherit; background: #fcfbf9; width: 100%; }
   input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--gold); background: #fff; }
   .filters input, .filters select { width: auto; min-width: 200px; }
@@ -456,7 +567,21 @@ $price = static function (array $p): string {
   table.kv td { padding-right: 0; }
   ul.files { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   ul.files a { font-weight: 600; color: var(--navy); }
+  .mini-steps { display: flex; gap: 3px; margin-bottom: 4px; }
+  .mini-steps span { width: 18px; height: 6px; border-radius: 3px; background: #e6e1d8; }
+  .mini-steps span.done { background: var(--gold); } .mini-steps span.cur { background: var(--navy); }
+  .item-row { display: grid; grid-template-columns: 2fr .7fr 1.3fr auto; gap: 8px; margin-bottom: 8px; }
+  .stage-list { display: flex; flex-direction: column; gap: 6px; }
+  .stage-row { display: grid; grid-template-columns: auto 1fr 150px; gap: 10px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .stage-row input[type=radio] { width: 18px; height: 18px; accent-color: var(--navy); }
+  .stage-row .stage-name { font-weight: 600; font-size: 14px; display: flex; flex-direction: column; }
+  .stage-row small { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .stage-row.done { background: #fbf8f2; } .stage-row.done .stage-name { color: var(--gold-d); }
+  .stage-row.cur { border-color: var(--navy); background: var(--cream); }
+  .event { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .event:last-child { border-bottom: 0; }
   @media (max-width: 860px) {
+    .item-row { grid-template-columns: 1fr 1fr; } .stage-row { grid-template-columns: auto 1fr; } .stage-row input[type=date] { grid-column: 2; }
     .grid, .fields { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr; }
     .top .wrap { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; }
     .hide-sm { display: none; } .filters input, .filters select { min-width: 0; flex: 1; }
@@ -482,8 +607,8 @@ $price = static function (array $p): string {
   <div class="wrap">
     <a class="brand" href="admin.php"><img src="/ak-icon.png" alt=""><span>AFRICA KAISER<br><small>ADMIN</small></span></a>
     <nav class="tabs">
-      <?php foreach (['rfqs' => 'RFQs', 'products' => 'Products', 'categories' => 'Categories', 'reviews' => 'Reviews', 'orders' => 'Cart orders'] as $k => $label): ?>
-        <a href="?tab=<?= $k ?>" class="<?= ($tab === $k || ($tab === 'edit' && $k === 'products') || ($tab === 'rfq' && $k === 'rfqs')) ? 'on' : '' ?>"><?= $label ?><?= $k === 'reviews' && $pendingReviews ? '<span class="pill">' . $pendingReviews . '</span>' : '' ?><?= $k === 'rfqs' && $newRfqs ? '<span class="pill">' . $newRfqs . '</span>' : '' ?></a>
+      <?php foreach (['rfqs' => 'RFQs', 'tracking' => 'Tracking', 'products' => 'Products', 'categories' => 'Categories', 'reviews' => 'Reviews', 'orders' => 'Cart orders'] as $k => $label): ?>
+        <a href="?tab=<?= $k ?>" class="<?= ($tab === $k || ($tab === 'edit' && $k === 'products') || ($tab === 'rfq' && $k === 'rfqs') || ($tab === 'tracker' && $k === 'tracking')) ? 'on' : '' ?>"><?= $label ?><?= $k === 'reviews' && $pendingReviews ? '<span class="pill">' . $pendingReviews . '</span>' : '' ?><?= $k === 'rfqs' && $newRfqs ? '<span class="pill">' . $newRfqs . '</span>' : '' ?></a>
       <?php endforeach; ?>
     </nav>
     <div class="top-right"><a href="/" target="_blank" rel="noopener">View site ↗</a><a href="?logout=1">Log out</a></div>
@@ -543,6 +668,7 @@ $price = static function (array $p): string {
   <div class="bar">
     <div><a href="?tab=rfqs" class="muted">← All RFQs</a><h1><?= $e($r['ref']) ?> <span class="st st-<?= $e($r['status']) ?>"><?= $e(ucfirst($r['status'])) ?></span></h1></div>
     <a class="btn" href="mailto:<?= $e($r['email']) ?>?subject=<?= rawurlencode(($r['lang'] === 'en' ? 'Quotation ' : 'Cotação ') . $r['ref'] . ($r['client_ref'] ? ' / ' . $r['client_ref'] : '')) ?>">Reply by email</a>
+    <a class="btn ghost" href="?tab=tracker&amp;from_rfq=<?= urlencode($r['ref']) ?>">Create order tracker</a>
   </div>
   <div class="grid">
     <div>
@@ -594,6 +720,188 @@ $price = static function (array $p): string {
     </div>
   </div>
   <?php endif; ?>
+
+<?php /* ================= TRACKING LIST ================= */ elseif ($tab === 'tracking'):
+    $rows = $db->query('SELECT * FROM shipments ORDER BY (stage = 7), updated_at DESC LIMIT 500')->fetchAll();
+?>
+  <div class="bar">
+    <div><h1>Order tracking</h1><span class="muted">Customers follow their order at /rastreio with the reference and their email.</span></div>
+    <a class="btn" href="?tab=tracker">+ New tracker</a>
+  </div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Order</th><th>Customer</th><th>Stage</th><th class="hide-sm">Arrival (ETA)</th><th class="hide-sm">Updated (UTC)</th></tr></thead>
+      <tbody>
+      <?php if (!$rows): ?><tr><td colspan="5" class="muted" style="padding:24px">No trackers yet. Create one when a customer confirms an order, or open a won RFQ and click "Create order tracker".</td></tr><?php endif; ?>
+      <?php foreach ($rows as $r): $stg = AK_STAGES[(int) $r['stage']]; ?>
+        <tr>
+          <td><a class="pname" href="?tab=tracker&ref=<?= urlencode($r['ref']) ?>"><?= $e($r['ref']) ?></a><?= $r['client_ref'] ? '<br><span class="muted">' . $e($r['client_ref']) . '</span>' : '' ?></td>
+          <td><?= $e($r['company'] ?: $r['name']) ?><br><span class="muted"><?= $e($r['email']) ?></span></td>
+          <td>
+            <div class="mini-steps"><?php foreach (AK_STAGES as $n => $_): ?><span class="<?= $n < (int) $r['stage'] ? 'done' : ($n === (int) $r['stage'] ? 'cur' : '') ?>"></span><?php endforeach; ?></div>
+            <span class="muted"><?= (int) $r['stage'] ?>/7 · <?= $e($stg['en']) ?></span>
+          </td>
+          <td class="hide-sm"><?= $e($r['eta'] ?: '') ?></td>
+          <td class="hide-sm"><?= $e($r['updated_at']) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+
+<?php /* ================= TRACKER EDIT ================= */ elseif ($tab === 'tracker'):
+    $sh = null;
+    if (!empty($_GET['ref'])) {
+        $st = $db->prepare('SELECT * FROM shipments WHERE ref = ?');
+        $st->execute([(string) $_GET['ref']]);
+        $sh = $st->fetch() ?: null;
+    }
+    $pre = [];
+    if (!$sh && !empty($_GET['from_rfq'])) {
+        $st = $db->prepare('SELECT * FROM rfqs WHERE ref = ?');
+        $st->execute([(string) $_GET['from_rfq']]);
+        if ($rq = $st->fetch()) {
+            $pre = ['company' => $rq['company'], 'name' => $rq['name'], 'email' => $rq['email'], 'phone' => $rq['phone'], 'client_ref' => $rq['client_ref'],
+                    'rfq_ref' => $rq['ref'], 'lang' => $rq['lang'], 'incoterm' => $rq['incoterm'], 'destination' => $rq['location']];
+        }
+    }
+    $v = static fn(string $k, $d = '') => $sh[$k] ?? $pre[$k] ?? $d;
+    $stageNow = $sh ? (int) $sh['stage'] : 1;
+    $dates = $sh ? (json_decode($sh['stage_dates'] ?: '{}', true) ?: []) : [];
+    $items = $sh ? (json_decode($sh['items'] ?: '[]', true) ?: []) : [];
+    if (!$items) $items = [['name' => '', 'qty' => '', 'status' => '']];
+    $docs = $events = [];
+    if ($sh) {
+        $st = $db->prepare('SELECT * FROM shipment_docs WHERE ref = ? ORDER BY id'); $st->execute([$sh['ref']]); $docs = $st->fetchAll();
+        $st = $db->prepare('SELECT * FROM shipment_events WHERE ref = ? ORDER BY created_at DESC, id DESC'); $st->execute([$sh['ref']]); $events = $st->fetchAll();
+    }
+?>
+  <div class="bar">
+    <div><a href="?tab=tracking" class="muted">← All trackers</a><h1><?= $sh ? $e($sh['ref']) : 'New order tracker' ?></h1></div>
+    <?php if ($sh): ?><a class="btn ghost" href="<?= $e(ak_track_link($sh)) ?>" target="_blank" rel="noopener">View as customer ↗</a><?php endif; ?>
+  </div>
+  <form method="post" enctype="multipart/form-data">
+    <?= $token ?><input type="hidden" name="action" value="save_shipment"><input type="hidden" name="ref" value="<?= $e($sh['ref'] ?? '') ?>"><input type="hidden" name="rfq_ref" value="<?= $e($v('rfq_ref')) ?>">
+    <div class="grid">
+      <div>
+        <div class="card pad section">
+          <h2>Customer</h2>
+          <div class="fields">
+            <label class="f">Company<input type="text" name="company" maxlength="160" value="<?= $e($v('company')) ?>"></label>
+            <label class="f">Contact name<input type="text" name="name" maxlength="120" value="<?= $e($v('name')) ?>"></label>
+            <label class="f">Email* <span class="hint">the customer opens the tracker with it</span><input type="email" name="email" required maxlength="200" value="<?= $e($v('email')) ?>"></label>
+            <label class="f">Phone / WhatsApp<input type="text" name="phone" maxlength="60" value="<?= $e($v('phone')) ?>"></label>
+            <label class="f">Customer's PO / RFQ no.<input type="text" name="client_ref" maxlength="80" value="<?= $e($v('client_ref')) ?>" placeholder="MSR-0167-2026"></label>
+            <label class="f">Email language
+              <select name="lang"><option value="pt" <?= $v('lang', 'pt') !== 'en' ? 'selected' : '' ?>>Portuguese</option><option value="en" <?= $v('lang') === 'en' ? 'selected' : '' ?>>English</option></select></label>
+          </div>
+          <?php if ($v('rfq_ref')): ?><p class="muted" style="margin:12px 0 0">From RFQ <a href="?tab=rfq&ref=<?= urlencode($v('rfq_ref')) ?>"><?= $e($v('rfq_ref')) ?></a></p><?php endif; ?>
+        </div>
+        <div class="card pad section">
+          <h2>Shipping</h2>
+          <div class="fields">
+            <label class="f">Delivery terms<input type="text" name="incoterm" maxlength="40" value="<?= $e($v('incoterm', 'DDP Luanda')) ?>" list="terms"></label>
+            <label class="f">Transport
+              <select name="transport">
+                <?php foreach (['sea' => 'Sea freight', 'air' => 'Air freight', 'road' => 'Road', 'mixed' => 'Sea + air'] as $k => $label): ?><option value="<?= $k ?>" <?= $v('transport', 'sea') === $k ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?>
+              </select></label>
+            <label class="f">From<input type="text" name="origin" maxlength="120" value="<?= $e($v('origin')) ?>" placeholder="Ningbo, China"></label>
+            <label class="f">To<input type="text" name="destination" maxlength="120" value="<?= $e($v('destination', 'Luanda, Angola')) ?>"></label>
+            <label class="f">Vessel / flight<input type="text" name="vessel" maxlength="120" value="<?= $e($v('vessel')) ?>"></label>
+            <label class="f">Container no.<input type="text" name="container" maxlength="80" value="<?= $e($v('container')) ?>"></label>
+            <label class="f">BL / AWB no.<input type="text" name="bl" maxlength="80" value="<?= $e($v('bl')) ?>"></label>
+            <label class="f">Expected arrival (ETA)<input type="date" name="eta" value="<?= $e($v('eta')) ?>"></label>
+            <label class="f full">Shipping line tracking link <span class="hint">optional, e.g. the carrier's container tracking page</span><input type="url" name="carrier_url" maxlength="500" value="<?= $e($v('carrier_url')) ?>" placeholder="https://"></label>
+          </div>
+          <datalist id="terms"><option>DDP Luanda</option><option>CIF Luanda</option><option>FOB China</option><option>EXW</option></datalist>
+        </div>
+        <div class="card pad section">
+          <h2>Items</h2>
+          <div id="items">
+            <?php foreach ($items as $it): ?>
+              <div class="item-row"><input type="text" name="item_name[]" value="<?= $e($it['name']) ?>" placeholder="Item, e.g. Fisher control valve 2&quot; 300#"><input type="text" name="item_qty[]" value="<?= $e($it['qty']) ?>" placeholder="Qty"><input type="text" name="item_status[]" value="<?= $e($it['status']) ?>" placeholder="Status (optional)"><button type="button" class="btn ghost sm" onclick="this.parentNode.remove()" title="Remove row">✕</button></div>
+            <?php endforeach; ?>
+          </div>
+          <button type="button" class="btn ghost sm" onclick="addItem()">+ Add item</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card pad section">
+          <h2>Stage</h2>
+          <div class="stage-list">
+            <?php foreach (AK_STAGES as $n => $stg): ?>
+              <label class="stage-row <?= $n < $stageNow ? 'done' : ($n === $stageNow ? 'cur' : '') ?>">
+                <input type="radio" name="stage" value="<?= $n ?>" <?= $n === $stageNow ? 'checked' : '' ?>>
+                <span class="stage-name"><?= $n ?>. <?= $e($stg['en']) ?><small><?= $e($stg['pt']) ?></small></span>
+                <input type="date" name="stage_date[<?= $n ?>]" value="<?= $e($dates[(string) $n] ?? '') ?>" title="Date (done) or planned date">
+              </label>
+            <?php endforeach; ?>
+          </div>
+          <p class="hint" style="margin:10px 0 0">Dates before the current stage show as done; later ones as planned.</p>
+        </div>
+        <div class="card pad section">
+          <h2>Update for the customer</h2>
+          <label class="f">Message <span class="hint">leave empty to use the standard text when the stage changes</span><textarea name="update_message" rows="3" maxlength="1000" placeholder="e.g. The goods passed inspection and are booked on the vessel leaving 8 December."></textarea></label>
+          <label class="check" style="margin-top:10px"><input type="checkbox" name="notify" checked> Email this update to the customer</label>
+        </div>
+        <div class="card pad section">
+          <h2>Documents</h2>
+          <?php if (!$docs): ?><p class="muted" style="margin-top:0">No documents yet.</p><?php endif; ?>
+          <ul class="files">
+            <?php foreach ($docs as $d): ?>
+              <li style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+                <a href="track.php?doc=<?= (int) $d['id'] ?>&ref=<?= urlencode($sh['ref']) ?>&k=<?= ak_doc_token($sh['ref'], (int) $d['id']) ?>">⬇ <?= $e($d['name']) ?></a>
+                <button class="btn danger sm" form="del-doc-<?= (int) $d['id'] ?>">Remove</button>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+          <label class="drop">
+            <strong>Add documents</strong><br><span class="hint">Proforma, packing list, BL, certificates · PDF, Excel, Word or photos · up to 20 MB each</span><br>
+            <input type="file" name="docs[]" multiple accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.jpg,.jpeg,.png,.webp">
+          </label>
+        </div>
+        <?php if ($sh): ?>
+        <div class="card pad section">
+          <h2>Customer link</h2>
+          <p class="hint" style="margin-top:0">Opens this order without typing the email. It's also in every update email.</p>
+          <input type="text" readonly value="<?= $e(ak_track_link($sh)) ?>" onclick="this.select()">
+        </div>
+        <div class="card pad section">
+          <h2>History</h2>
+          <?php if (!$events): ?><p class="muted" style="margin:0">No updates yet.</p><?php endif; ?>
+          <?php foreach ($events as $ev): ?>
+            <div class="event"><strong><?= $e($ev['message']) ?></strong><span class="muted"><?= $e($ev['created_at']) ?> UTC<?= $ev['stage'] ? ' · stage ' . (int) $ev['stage'] : '' ?><?= $ev['notified'] ? ' · emailed' : '' ?></span></div>
+          <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+      </div>
+    </div>
+    <div class="sticky"><button class="btn"><?= $sh ? 'Save tracker' : 'Create tracker' ?></button><a class="btn ghost" href="?tab=tracking">Cancel</a></div>
+  </form>
+  <?php foreach ($docs as $d): ?>
+    <form id="del-doc-<?= (int) $d['id'] ?>" method="post" onsubmit="return confirm('Remove this document?')"><?= $token ?><input type="hidden" name="action" value="delete_doc"><input type="hidden" name="id" value="<?= (int) $d['id'] ?>"></form>
+  <?php endforeach; ?>
+  <?php if ($sh): ?>
+    <form method="post" onsubmit="return confirm('Delete tracker <?= $e($sh['ref']) ?> and its documents permanently?')" style="margin-top:6px">
+      <?= $token ?><input type="hidden" name="action" value="delete_shipment"><input type="hidden" name="ref" value="<?= $e($sh['ref']) ?>">
+      <button class="btn danger sm">Delete this tracker</button>
+    </form>
+  <?php endif; ?>
+  <script>
+    function addItem() {
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = '<input type="text" name="item_name[]" placeholder="Item"><input type="text" name="item_qty[]" placeholder="Qty"><input type="text" name="item_status[]" placeholder="Status (optional)"><button type="button" class="btn ghost sm" title="Remove row">✕</button>';
+      row.querySelector('button').onclick = () => row.remove();
+      document.getElementById('items').appendChild(row);
+      row.querySelector('input').focus();
+    }
+    document.querySelectorAll('.stage-row input[type=radio]').forEach((r) => r.addEventListener('change', () => {
+      const cur = +document.querySelector('.stage-row input[type=radio]:checked').value;
+      document.querySelectorAll('.stage-row').forEach((row, i) => { row.classList.toggle('done', i + 1 < cur); row.classList.toggle('cur', i + 1 === cur); });
+    }));
+  </script>
 
 <?php /* ================= PRODUCTS LIST ================= */ elseif ($tab === 'products'):
     $q = trim((string) ($_GET['q'] ?? ''));
