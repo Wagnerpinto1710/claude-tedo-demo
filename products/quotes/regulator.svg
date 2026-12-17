@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+<rect width="800" height="800" fill="#f4ede1"/><ellipse cx="400" cy="690" rx="300" ry="26" fill="#e6dccb"/>
+<g fill="none" stroke="#3a2e1f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><rect x="300" y="160" width="200" height="190" rx="14" fill="#b5976a"/>
+<circle cx="400" cy="255" r="45" fill="#fffdf9"/><line x1="400" y1="255" x2="425" y2="230"/>
+<rect x="250" y="350" width="300" height="190" rx="14" fill="#fffdf9"/>
+<rect x="150" y="410" width="100" height="70" rx="8"/><rect x="550" y="410" width="100" height="70" rx="8"/>
+<path d="M500 200 C600 200 620 140 660 120"/><rect x="330" y="540" width="140" height="80" rx="8"/></g>
+<text x="770" y="770" text-anchor="end" font-family="Arial,sans-serif" font-size="22" fill="#8a7a62">Ilustração</text></svg>

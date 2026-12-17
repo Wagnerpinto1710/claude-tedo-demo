@@ -1,0 +1,364 @@
+{
+ "key": "industrial-2026-12",
+ "categories": [
+  {
+   "slug": "industrial",
+   "name": "Industrial Equipment",
+   "name_pt": "Equipamento Industrial",
+   "blurb": "Compressors, automation, electrical and marine spares",
+   "blurb_pt": "Compressores, automação, material elétrico e peças marítimas",
+   "image": "/products/quotes/clarke-cxr20rd.jpg",
+   "sort": 60
+  }
+ ],
+ "products": [
+  {
+   "id": "clarke-cxr20rd",
+   "name": "Clarke CXR20RD 20 HP Screw Compressor with Air Receiver and Dryer",
+   "name_pt": "Compressor de parafuso Clarke CXR20RD 20 CV com reservatório e secador",
+   "category": "industrial",
+   "price": 10544772.24,
+   "price_max": null,
+   "currency": "AOA",
+   "price_date": "Dec 2026",
+   "unit": "pc",
+   "price_term": "Ex works UK",
+   "moq": null,
+   "origin": "United Kingdom",
+   "description": "Industrial rotary screw compressor mounted on a 500 litre air receiver with a built-in refrigerant dryer, delivering clean, dry air at 65.3 CFM for workshops, plant rooms and site operations. Air freight London to Luanda quoted separately.",
+   "description_pt": "Compressor industrial de parafuso montado num reservatório de 500 litros com secador frigorífico integrado, fornece ar limpo e seco a 65,3 CFM para oficinas, salas técnicas e obras. Frete aéreo Londres a Luanda cotado à parte.",
+   "specs": [
+    {
+     "label": "Brand",
+     "value": "Clarke"
+    },
+    {
+     "label": "Model",
+     "value": "CXR20RD"
+    },
+    {
+     "label": "Motor",
+     "value": "20 HP"
+    },
+    {
+     "label": "Free air delivery",
+     "value": "65.3 CFM"
+    },
+    {
+     "label": "Air receiver",
+     "value": "500 L"
+    },
+    {
+     "label": "Power supply",
+     "value": "400 V, 50 Hz, 3 phase"
+    },
+    {
+     "label": "Dryer",
+     "value": "Integrated"
+    }
+   ],
+   "images": [
+    "/products/quotes/clarke-cxr20rd.jpg"
+   ],
+   "featured": 0,
+   "sort": 0
+  },
+  {
+   "id": "air-receiver-4000l",
+   "name": "Vertical Compressed Air Receiver 4,000 L, 14.5 bar",
+   "name_pt": "Reservatório vertical de ar comprimido 4.000 L, 14,5 bar",
+   "category": "industrial",
+   "price": 35166532.44,
+   "price_max": null,
+   "currency": "AOA",
+   "price_date": "Dec 2026",
+   "unit": "pc",
+   "price_term": "Ex works UK",
+   "moq": null,
+   "origin": "United Kingdom",
+   "description": "Welded carbon steel vertical air receiver of approximately 4,000 litres (25 bbl), rated for 14.5 bar working pressure, supplied with a zero air loss automatic condensate drain kit. Built to the customer’s specification. Air freight London to Luanda quoted separately.",
+   "description_pt": "Reservatório vertical de ar comprimido em aço carbono soldado, com cerca de 4.000 litros (25 bbl) e pressão de trabalho de 14,5 bar, fornecido com kit de purga automática de condensados sem perda de ar. Fabricado de acordo com a especificação do cliente. Frete aéreo Londres a Luanda cotado à parte.",
+   "specs": [
+    {
+     "label": "Capacity",
+     "value": "approx. 4,000 L (25 bbl)"
+    },
+    {
+     "label": "Working pressure",
+     "value": "14.5 bar"
+    },
+    {
+     "label": "Material",
+     "value": "Welded carbon steel"
+    },
+    {
+     "label": "Orientation",
+     "value": "Vertical"
+    },
+    {
+     "label": "Included",
+     "value": "Zero air loss automatic condensate drain kit"
+    }
+   ],
+   "images": [
+    "/products/quotes/receiver.svg"
+   ],
+   "featured": 0,
+   "sort": 1
+  },
+  {
+   "id": "festo-vppl-1635983",
+   "name": "Festo VPPL Proportional Pressure Regulator, P/N 1635983",
+   "name_pt": "Regulador de pressão proporcional Festo VPPL, ref. 1635983",
+   "category": "industrial",
+   "price": 3515565.59,
+   "price_max": null,
+   "currency": "AOA",
+   "price_date": "Dec 2026",
+   "unit": "pc",
+   "price_term": "Ex works UK",
+   "moq": null,
+   "origin": "United Kingdom",
+   "description": "Festo VPPL proportional pressure regulator for precise electronic control of compressed air pressure in automation and process systems. Genuine part number 1635983. Air freight London to Luanda quoted separately.",
+   "description_pt": "Regulador de pressão proporcional Festo VPPL para controlo eletrónico preciso da pressão de ar comprimido em sistemas de automação e processo. Peça original ref. 1635983. Frete aéreo Londres a Luanda cotado à parte.",
+   "specs": [
+    {
+     "label": "Brand",
+     "value": "Festo"
+    },
+    {
+     "label": "Series",
+     "value": "VPPL"
+    },
+    {
+     "label": "Part number",
+     "value": "1635983"
+    },
+    {
+     "label": "Type",
+     "value": "Proportional pressure regulator"
+    }
+   ],
+   "images": [
+    "/products/quotes/festo-vppl-1635983.jpg"
+   ],
+   "featured": 0,
+   "sort": 2
+  },
+  {
+   "id": "siemens-5sy6106-7",
+   "name": "Siemens SENTRON 5SY6106-7 Miniature Circuit Breaker, 1P, C6, 6 kA",
+   "name_pt": "Disjuntor miniatura Siemens SENTRON 5SY6106-7, 1P, C6, 6 kA",
+   "category": "industrial",
+   "price": 41025.23,
+   "price_max": null,
+   "currency": "AOA",
+   "price_date": "Dec 2026",
+   "unit": "pc",
+   "price_term": "Ex works UK",
+   "moq": null,
+   "origin": "United Kingdom",
+   "description": "Siemens SENTRON single pole miniature circuit breaker, C curve, 6 A rated current and 6 kA breaking capacity, for DIN rail mounting in distribution boards and control panels. Air freight London to Luanda quoted separately.",
+   "description_pt": "Disjuntor miniatura unipolar Siemens SENTRON, curva C, corrente nominal de 6 A e poder de corte de 6 kA, para montagem em calha DIN em quadros de distribuição e de comando. Frete aéreo Londres a Luanda cotado à parte.",
+   "specs": [
+    {
+     "label": "Brand",
+     "value": "Siemens"
+    },
+    {
+     "label": "Part number",
+     "value": "5SY6106-7"
+    },
+    {
+     "label": "Poles",
+     "value": "1"
+    },
+    {
+     "label": "Trip curve",
+     "value": "C"
+    },
+    {
+     "label": "Rated current",
+     "value": "6 A"
+    },
+    {
+     "label": "Breaking capacity",
+     "value": "6 kA"
+    }
+   ],
+   "images": [
+    "/products/quotes/siemens-5sy6106-7.jpg"
+   ],
+   "featured": 0,
+   "sort": 3
+  },
+  {
+   "id": "siemens-6ep1334-2ba20",
+   "name": "Siemens SITOP PSU100S 24 V DC 10 A Power Supply, P/N 6EP1334-2BA20",
+   "name_pt": "Fonte de alimentação Siemens SITOP PSU100S 24 V DC 10 A, ref. 6EP1334-2BA20",
+   "category": "industrial",
+   "price": 398421.67,
+   "price_max": null,
+   "currency": "AOA",
+   "price_date": "Dec 2026",
+   "unit": "pc",
+   "price_term": "Ex works UK",
+   "moq": null,
+   "origin": "United Kingdom",
+   "description": "Siemens SITOP PSU100S switched mode power supply for DIN rail mounting, giving a stable 24 V DC output at 10 A for PLCs, sensors and control circuits. Air freight London to Luanda quoted separately.",
+   "description_pt": "Fonte de alimentação comutada Siemens SITOP PSU100S para calha DIN, com saída estável de 24 V DC a 10 A para PLC, sensores e circuitos de comando. Frete aéreo Londres a Luanda cotado à parte.",
+   "specs": [
+    {
+     "label": "Brand",
+     "value": "Siemens"
+    },
+    {
+     "label": "Series",
+     "value": "SITOP PSU100S"
+    },
+    {
+     "label": "Part number",
+     "value": "6EP1334-2BA20"
+    },
+    {
+     "label": "Output",
+     "value": "24 V DC, 10 A"
+    },
+    {
+     "label": "Mounting",
+     "value": "DIN rail"
+    }
+   ],
+   "images": [
+    "/products/quotes/siemens-6ep1334-2ba20.jpg"
+   ],
+   "featured": 0,
+   "sort": 4
+  },
+  {
+   "id": "atv320-1-5kw",
+   "name": "Schneider Electric Altivar Machine ATV320 Variable Speed Drive, 1.5 kW, 200 to 240 V, 1 phase, compact",
+   "name_pt": "Variador de velocidade Schneider Electric Altivar Machine ATV320, 1,5 kW, 200 a 240 V, monofásico, compacto",
+   "category": "industrial",
+   "price": 679512.62,
+   "price_max": null,
+   "currency": "AOA",
+   "price_date": "Dec 2026",
+   "unit": "pc",
+   "price_term": "Ex works UK",
+   "moq": null,
+   "origin": "United Kingdom",
+   "description": "Compact ATV320 variable speed drive for 1.5 kW motors on a single phase 200 to 240 V supply, used on pumps, fans, conveyors and packaging machines to control speed and save energy. Air freight London to Luanda quoted separately.",
+   "description_pt": "Variador de velocidade compacto ATV320 para motores de 1,5 kW com alimentação monofásica de 200 a 240 V, usado em bombas, ventiladores, transportadores e máquinas de embalagem para controlar a velocidade e poupar energia. Frete aéreo Londres a Luanda cotado à parte.",
+   "specs": [
+    {
+     "label": "Brand",
+     "value": "Schneider Electric"
+    },
+    {
+     "label": "Part number",
+     "value": "ATV320U15M2C"
+    },
+    {
+     "label": "Range",
+     "value": "Altivar Machine ATV320"
+    },
+    {
+     "label": "Motor power",
+     "value": "1.5 kW"
+    },
+    {
+     "label": "Supply",
+     "value": "200 to 240 V, 1 phase"
+    },
+    {
+     "label": "Format",
+     "value": "Compact"
+    }
+   ],
+   "images": [
+    "/products/quotes/atv320u15m2c.jpg"
+   ],
+   "featured": 0,
+   "sort": 5
+  },
+  {
+   "id": "jotron-86225",
+   "name": "Jotron Tron 60S / 60GPS EPIRB Spare Battery Kit, P/N 86225",
+   "name_pt": "Kit de bateria de substituição Jotron para EPIRB Tron 60S / 60GPS, ref. 86225",
+   "category": "industrial",
+   "price": 280512.8,
+   "price_max": null,
+   "currency": "AOA",
+   "price_date": "Dec 2026",
+   "unit": "kit",
+   "price_term": "Ex works UK",
+   "moq": null,
+   "origin": "United Kingdom",
+   "description": "Replacement battery pack for Jotron Tron 60S and Tron 60GPS emergency position indicating radio beacons (EPIRB), to keep vessel safety equipment in date. Genuine part number 86225. Air freight London to Luanda quoted separately.",
+   "description_pt": "Bateria de substituição para radiobalizas de emergência (EPIRB) Jotron Tron 60S e Tron 60GPS, para manter o equipamento de segurança da embarcação dentro da validade. Peça original ref. 86225. Frete aéreo Londres a Luanda cotado à parte.",
+   "specs": [
+    {
+     "label": "Brand",
+     "value": "Jotron"
+    },
+    {
+     "label": "Fits",
+     "value": "Tron 60S, Tron 60GPS"
+    },
+    {
+     "label": "Part number",
+     "value": "86225"
+    },
+    {
+     "label": "Type",
+     "value": "EPIRB spare battery kit"
+    }
+   ],
+   "images": [
+    "/products/quotes/jotron-86225.jpg"
+   ],
+   "featured": 0,
+   "sort": 6
+  },
+  {
+   "id": "cable-tie-200x4-5",
+   "name": "Releasable Cable Ties 200 x 4.5 mm, Black Polyamide 66",
+   "name_pt": "Abraçadeiras reutilizáveis 200 x 4,5 mm, poliamida 66 preta",
+   "category": "industrial",
+   "price": null,
+   "price_max": null,
+   "currency": "EUR",
+   "price_date": "Dec 2026",
+   "unit": "lot",
+   "price_term": "Ex works UK",
+   "moq": null,
+   "origin": "United Kingdom",
+   "description": "Releasable black nylon cable ties in polyamide 66, 200 mm long and 4.5 mm wide, for cable bundling that can be opened and reused during maintenance. Sold by the lot; ask us for a price for your quantity. Air freight London to Luanda quoted separately.",
+   "description_pt": "Abraçadeiras de nylon pretas reutilizáveis em poliamida 66, com 200 mm de comprimento e 4,5 mm de largura, para agrupar cabos que podem ser abertas e reutilizadas na manutenção. Vendidas por lote; peça-nos um preço para a sua quantidade. Frete aéreo Londres a Luanda cotado à parte.",
+   "specs": [
+    {
+     "label": "Size",
+     "value": "200 x 4.5 mm"
+    },
+    {
+     "label": "Material",
+     "value": "Polyamide 66 (nylon)"
+    },
+    {
+     "label": "Colour",
+     "value": "Black"
+    },
+    {
+     "label": "Type",
+     "value": "Releasable"
+    }
+   ],
+   "images": [
+    "/products/quotes/cable-ties.svg"
+   ],
+   "featured": 0,
+   "sort": 7
+  }
+ ]
+}

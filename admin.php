@@ -244,6 +244,7 @@ if ($loggedIn && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $name, $category,
             $priceOnRequest ? null : money(post('price', 20)),
             $priceOnRequest ? null : money(post('price_max', 20)),
+            in_array(post('currency', 3), ['USD', 'AOA', 'EUR'], true) ? post('currency', 3) : 'USD', post('price_date', 40) ?: null,
             post('unit', 20) ?: 'pc', post('price_term', 60) ?: null, post('moq', 80) ?: null,
             post('origin', 60) ?: null, post('description', 5000),
             post('name_pt', 160) ?: null, post('description_pt', 5000) ?: null,
@@ -254,12 +255,12 @@ if ($loggedIn && $_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
         $sortIdx = count($row) - 1;
         if ($existing) {
-            $db->prepare('UPDATE products SET name=?, category=?, price=?, price_max=?, unit=?, price_term=?, moq=?, origin=?, description=?, name_pt=?, description_pt=?, specs=?, images=?, featured=?, visible=?, sort=?, updated_at=datetime(\'now\') WHERE id=?')
+            $db->prepare('UPDATE products SET name=?, category=?, price=?, price_max=?, currency=?, price_date=?, unit=?, price_term=?, moq=?, origin=?, description=?, name_pt=?, description_pt=?, specs=?, images=?, featured=?, visible=?, sort=?, updated_at=datetime(\'now\') WHERE id=?')
                ->execute([...$row, $id]);
         } else {
             $id = unique_id($db, 'products', 'id', slugify($name));
             if ($row[$sortIdx] === 0) $row[$sortIdx] = (int) $db->query('SELECT COALESCE(MAX(sort), 0) + 1 FROM products')->fetchColumn();
-            $db->prepare('INSERT INTO products (name, category, price, price_max, unit, price_term, moq, origin, description, name_pt, description_pt, specs, images, featured, visible, sort, updated_at, id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime(\'now\'),?)')
+            $db->prepare('INSERT INTO products (name, category, price, price_max, currency, price_date, unit, price_term, moq, origin, description, name_pt, description_pt, specs, images, featured, visible, sort, updated_at, id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime(\'now\'),?)')
                ->execute([...$row, $id]);
         }
         foreach ($removed as $path) delete_upload($db, $path);
@@ -464,8 +465,9 @@ $pendingReviews = $loggedIn ? (int) $db->query("SELECT COUNT(*) FROM reviews WHE
 $img = static fn(string $p): string => htmlspecialchars(str_replace(' ', '%20', $p), ENT_QUOTES, 'UTF-8');
 $price = static function (array $p): string {
     if ($p['price'] === null) return '<span class="muted">On request</span>';
-    $s = '$' . number_format((float) $p['price'], 2);
-    if ($p['price_max'] !== null) $s .= ' to $' . number_format((float) $p['price_max'], 2);
+    $sym = ['USD' => '$', 'AOA' => 'Kz ', 'EUR' => '€'][$p['currency'] ?? 'USD'] ?? '$';
+    $s = $sym . number_format((float) $p['price'], 2);
+    if ($p['price_max'] !== null) $s .= ' to ' . $sym . number_format((float) $p['price_max'], 2);
     return $s . ' <span class="muted">/ ' . htmlspecialchars($p['unit']) . '</span>';
 };
 ?>
@@ -997,13 +999,15 @@ $price = static function (array $p): string {
           <h2>Price</h2>
           <label class="check" style="margin-bottom:12px"><input type="checkbox" name="price_on_request" id="onreq" <?= $onRequest ? 'checked' : '' ?>> Price on request (customers add it to a quote)</label>
           <div class="fields" id="priceFields">
-            <label class="f">Price (USD)<input type="text" inputmode="decimal" name="price" value="<?= ($p && $p['price'] !== null) ? $e(number_format((float) $p['price'], 2, '.', '')) : '' ?>" placeholder="48.00"></label>
+            <label class="f">Currency<select name="currency"><?php foreach (['USD' => 'US dollar ($)', 'AOA' => 'Kwanza (Kz)', 'EUR' => 'Euro (€)'] as $ck => $cl): ?><option value="<?= $ck ?>" <?= ($p['currency'] ?? 'USD') === $ck ? 'selected' : '' ?>><?= $cl ?></option><?php endforeach; ?></select></label>
+            <label class="f">Price date <span class="hint">optional, e.g. Dec 2026</span><input type="text" name="price_date" maxlength="40" value="<?= $e($v('price_date')) ?>"></label>
+            <label class="f">Price<input type="text" inputmode="decimal" name="price" value="<?= ($p && $p['price'] !== null) ? $e(number_format((float) $p['price'], 2, '.', '')) : '' ?>" placeholder="48.00"></label>
             <label class="f">Max price <span class="hint">optional, for a range</span><input type="text" inputmode="decimal" name="price_max" value="<?= ($p && $p['price_max'] !== null) ? $e(number_format((float) $p['price_max'], 2, '.', '')) : '' ?>"></label>
             <label class="f">Per (unit)<input type="text" name="unit" maxlength="20" value="<?= $e($v('unit', 'pc')) ?>" list="units"></label>
             <label class="f">Price term<input type="text" name="price_term" maxlength="60" value="<?= $e($v('price_term')) ?>" placeholder="FOB / EXW / CIF Luanda" list="terms"></label>
             <label class="f full">Minimum order (MOQ)<input type="text" name="moq" maxlength="80" value="<?= $e($v('moq')) ?>" placeholder="e.g. 106 pcs"></label>
           </div>
-          <datalist id="units"><option>pc</option><option>ton</option><option>m</option><option>kg</option><option>box</option><option>set</option><option>roll</option><option>pair</option></datalist>
+          <datalist id="units"><option>pc</option><option>kit</option><option>lot</option><option>ton</option><option>m</option><option>kg</option><option>box</option><option>set</option><option>roll</option><option>pair</option></datalist>
           <datalist id="terms"><option>FOB</option><option>FOB Dongguan</option><option>EXW</option><option>CIF Luanda</option><option>DDP Luanda</option></datalist>
         </div>
         <div class="card pad section">

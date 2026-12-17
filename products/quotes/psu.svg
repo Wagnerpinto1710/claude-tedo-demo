@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+<rect width="800" height="800" fill="#f4ede1"/><ellipse cx="400" cy="690" rx="300" ry="26" fill="#e6dccb"/>
+<g fill="none" stroke="#3a2e1f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><rect x="210" y="170" width="380" height="460" rx="18" fill="#fffdf9"/>
+<g stroke-width="6"><line x1="250" y1="200" x2="250" y2="330"/><line x1="280" y1="200" x2="280" y2="330"/><line x1="310" y1="200" x2="310" y2="330"/><line x1="340" y1="200" x2="340" y2="330"/><line x1="370" y1="200" x2="370" y2="330"/><line x1="400" y1="200" x2="400" y2="330"/><line x1="430" y1="200" x2="430" y2="330"/><line x1="460" y1="200" x2="460" y2="330"/><line x1="490" y1="200" x2="490" y2="330"/><line x1="520" y1="200" x2="520" y2="330"/><line x1="550" y1="200" x2="550" y2="330"/></g>
+<rect x="250" y="370" width="300" height="70" rx="8" fill="#b5976a"/>
+<circle cx="270" cy="520" r="16"/><circle cx="325" cy="520" r="16"/><circle cx="380" cy="520" r="16"/><circle cx="435" cy="520" r="16"/><circle cx="490" cy="520" r="16"/><circle cx="545" cy="520" r="16"/>
+<line x1="160" y1="600" x2="640" y2="600" stroke-width="10"/></g>
+<text x="770" y="770" text-anchor="end" font-family="Arial,sans-serif" font-size="22" fill="#8a7a62">Ilustração</text></svg>

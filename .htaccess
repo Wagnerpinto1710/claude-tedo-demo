@@ -1,5 +1,5 @@
 # Keep private files off the web
-<FilesMatch "^(\.env.*|\.user\.ini|.*\.sqlite.*|db\.php|mailer\.php|seed-catalog\.json|composer\.(json|lock))$">
+<FilesMatch "^(\.env.*|\.user\.ini|.*\.sqlite.*|db\.php|mailer\.php|seed-(catalog|additions)\.json|composer\.(json|lock))$">
   Require all denied
 </FilesMatch>
 <IfModule mod_rewrite.c>

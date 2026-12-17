@@ -167,7 +167,10 @@ function ak_db(): PDO
     $added = ak_add_columns($pdo, 'categories', ['name_pt' => 'TEXT', 'blurb_pt' => 'TEXT'])
            + ak_add_columns($pdo, 'products', ['name_pt' => 'TEXT', 'description_pt' => 'TEXT']);
     if ($added > 0) ak_backfill_pt($pdo);
+    // Multi-currency prices (added Dec 2026)
+    ak_add_columns($pdo, 'products', ['currency' => "TEXT NOT NULL DEFAULT 'USD'", 'price_date' => 'TEXT']);
     ak_seed_catalog($pdo);
+    ak_seed_additions($pdo);
     return $pdo;
 }
 
@@ -212,6 +215,37 @@ function ak_seed_catalog(PDO $pdo): void
     $pdo->commit();
 }
 
+/** Adds new catalogue items shipped with an update (seed-additions.json), once. Deleting them in the admin later is respected. */
+function ak_seed_additions(PDO $pdo): void
+{
+    $file = __DIR__ . '/seed-additions.json';
+    if (!is_readable($file)) return;
+    $data = json_decode((string) file_get_contents($file), true);
+    if (!is_array($data) || empty($data['key'])) return;
+    $pdo->exec('CREATE TABLE IF NOT EXISTS seed_applied (key TEXT PRIMARY KEY, at TEXT)');
+    $done = $pdo->prepare('SELECT 1 FROM seed_applied WHERE key = ?');
+    $done->execute([$data['key']]);
+    if ($done->fetchColumn()) return;
+
+    $pdo->beginTransaction();
+    $c = $pdo->prepare('INSERT OR IGNORE INTO categories (slug, name, blurb, image, sort, name_pt, blurb_pt) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    foreach ($data['categories'] ?? [] as $cat) {
+        $c->execute([$cat['slug'], $cat['name'], $cat['blurb'] ?? '', $cat['image'] ?? null, (int) ($cat['sort'] ?? 0), $cat['name_pt'] ?? null, $cat['blurb_pt'] ?? null]);
+    }
+    $p = $pdo->prepare('INSERT OR IGNORE INTO products (id, name, category, price, price_max, currency, price_date, unit, price_term, moq, origin, description, specs, images, featured, visible, sort, updated_at, name_pt, description_pt)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime(\'now\'), ?, ?)');
+    foreach ($data['products'] ?? [] as $x) {
+        $p->execute([
+            $x['id'], $x['name'], $x['category'], $x['price'], $x['price_max'] ?? null, $x['currency'] ?? 'USD', $x['price_date'] ?? null,
+            $x['unit'] ?? 'pc', $x['price_term'] ?? null, $x['moq'] ?? null, $x['origin'] ?? null, $x['description'] ?? '',
+            json_encode($x['specs'] ?? [], JSON_UNESCAPED_UNICODE), json_encode($x['images'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            (int) ($x['featured'] ?? 0), (int) ($x['sort'] ?? 0), ($x['name_pt'] ?? '') ?: null, ($x['description_pt'] ?? '') ?: null,
+        ]);
+    }
+    $pdo->prepare("INSERT INTO seed_applied (key, at) VALUES (?, datetime('now'))")->execute([$data['key']]);
+    $pdo->commit();
+}
+
 /** Public product + category data, as used by the website. */
 function ak_catalog(PDO $pdo, bool $includeHidden = false): array
 {
@@ -228,6 +262,8 @@ function ak_catalog(PDO $pdo, bool $includeHidden = false): array
             'category' => $r['category'],
             'price' => $r['price'] === null ? null : (float) $r['price'],
             'priceMax' => $r['price_max'] === null ? null : (float) $r['price_max'],
+            'currency' => $r['currency'] ?? 'USD',
+            'priceDate' => $r['price_date'] ?? null,
             'unit' => $r['unit'],
             'priceTerm' => $r['price_term'] ?: null,
             'moq' => $r['moq'] ?: null,
